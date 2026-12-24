@@ -323,12 +323,6 @@
     width: 100%;
     padding-right: 24px;
   }
-
-  .card-note-title h3 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 /* 宽屏设备 */
