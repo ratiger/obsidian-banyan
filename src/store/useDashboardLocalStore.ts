@@ -1,18 +1,20 @@
 import { createStore, StoreApi, useStore } from "zustand";
 import { createContext, useContext } from "react";
+import { prepareSimpleSearch } from "obsidian";
 import { FilterScheme, getDefaultFilterScheme, createEmptyTagFilterScheme, isTempScheme } from "src/models/FilterScheme";
 import { ViewScheme } from "src/models/ViewScheme";
 import { FileInfo } from "src/models/FileInfo";
 import { isOKWithTagFilter } from "src/models/TagFilter";
 import { withinDateRange } from "src/models/DateRange";
-import { stripMarkdown } from "src/utils/markdownUtils";
 import BanyanPlugin from "src/BanyanPlugin";
 import { useCombineStore } from "./index";
+import { getSearchText } from "src/utils/searchCache";
 
 export interface DashboardLocalState {
     curScheme: FilterScheme | ViewScheme;
     curSchemeFiles: FileInfo[];
     randomSeed: string;
+    isSearching: boolean;
 
     setCurScheme: (scheme: FilterScheme | ViewScheme) => void;
     setCurSchemeToTag: (tag: string) => void;
@@ -29,13 +31,27 @@ function hashString(str: string): number {
     return hash >>> 0;
 }
 
+function getDebugSearchDelay(): number {
+    try {
+        const raw = window.localStorage.getItem('banyan_debug_search_delay_ms');
+        const value = raw ? Number(raw) : 0;
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch (e) {
+        return 0;
+    }
+}
+
 export type DashboardLocalStore = StoreApi<DashboardLocalState>;
 
 export const createDashboardLocalStore = (plugin: BanyanPlugin) => {
+    let requestSeq = 0;
+    let filterCache: { key: string; allFilesRef: FileInfo[]; files: FileInfo[] } | null = null;
+
     const store = createStore<DashboardLocalState>()((set, get) => ({
         curScheme: getDefaultFilterScheme(plugin.appData.filterSchemes),
         curSchemeFiles: [],
         randomSeed: Math.random().toString(),
+        isSearching: false,
 
         setCurScheme: (scheme: FilterScheme | ViewScheme) => {
             set({ curScheme: scheme, randomSeed: Math.random().toString() });
@@ -55,47 +71,75 @@ export const createDashboardLocalStore = (plugin: BanyanPlugin) => {
         },
 
         requestData: async () => {
+            const seq = ++requestSeq;
             const globalState = useCombineStore.getState();
             const sortType = globalState.appData.sortType || 'created';
             const randomBrowse = globalState.appData.randomBrowse;
             const allFiles = globalState.allFiles || [];
-
             const curScheme = get().curScheme;
-            let filtered = [...allFiles];
+
+            let filtered: FileInfo[] = [];
 
             if (curScheme.type === 'FilterScheme') {
-                // date range
-                filtered = filtered.filter(({ file }) => {
-                    const timeToCheck = (sortType === 'created' || sortType === 'earliestCreated') ? file.stat.ctime : file.stat.mtime;
-                    return withinDateRange(timeToCheck, curScheme.dateRange);
-                });
-                // key word
-                if (curScheme.keyword.trim().length > 0) {
-                    const keyword = curScheme.keyword.trim().toLowerCase();
-                    const allLoadedContents = await Promise.all(filtered.map(async (fileInfo) => {
-                        let content = await plugin.fileUtils.readCachedFileContent(fileInfo.file);
-                        content = stripMarkdown(content);
-                        return { fileInfo, content };
-                    }));
-                    filtered = allLoadedContents
-                        .filter(({ content, fileInfo }) => content.toLowerCase().includes(keyword) || fileInfo.file.basename.toLowerCase().includes(keyword))
-                        .map(({ fileInfo }) => fileInfo);
+                const keyword = curScheme.keyword.trim();
+                const dateBasis = (sortType === 'created' || sortType === 'earliestCreated') ? 'ctime' : 'mtime';
+                const filterKey = `${keyword}|${JSON.stringify(curScheme.tagFilter)}|${JSON.stringify(curScheme.dateRange)}|${dateBasis}`;
+
+                if (filterCache && filterCache.key === filterKey && filterCache.allFilesRef === allFiles) {
+                    filtered = filterCache.files;
+                } else {
+                    // 先做内存中的廉价过滤，关键字只处理最终候选集
+                    let candidates = allFiles.filter(({ file }) => {
+                        const timeToCheck = dateBasis === 'ctime' ? file.stat.ctime : file.stat.mtime;
+                        return withinDateRange(timeToCheck, curScheme.dateRange);
+                    });
+                    candidates = candidates.filter((fileInfo) => isOKWithTagFilter(fileInfo.tags, curScheme.tagFilter));
+
+                    if (keyword.length > 0) {
+                        set({ isSearching: true });
+                        try {
+                            const debugDelay = getDebugSearchDelay();
+                            if (debugDelay > 0) {
+                                await new Promise(resolve => setTimeout(resolve, debugDelay));
+                                if (seq !== requestSeq) return;
+                            }
+                            const search = prepareSimpleSearch(keyword);
+                            const results = await Promise.all(candidates.map(async (fileInfo) => {
+                                const text = await getSearchText(fileInfo.file, plugin.fileUtils);
+                                if (search(text) || search(fileInfo.file.basename)) {
+                                    return fileInfo;
+                                }
+                                return null;
+                            }));
+                            if (seq !== requestSeq) return;
+                            candidates = results.filter((fileInfo): fileInfo is FileInfo => fileInfo !== null);
+                        } catch (e) {
+                            console.error('搜索失败', e);
+                            if (seq !== requestSeq) return;
+                            set({ isSearching: false });
+                            return;
+                        }
+                    }
+
+                    filtered = candidates;
+                    filterCache = { key: filterKey, allFilesRef: allFiles, files: filtered };
                 }
-                // tag filter
-                filtered = filtered.filter((fileInfo) => {
-                    return isOKWithTagFilter(fileInfo.tags, curScheme.tagFilter);
-                });
             } else if (curScheme.type === 'ViewScheme') {
                 const fileSet = new Set(curScheme.files);
-                filtered = filtered.filter(fileInfo => fileSet.has(fileInfo.file.path));
+                filtered = allFiles.filter(fileInfo => fileSet.has(fileInfo.file.path));
+            } else {
+                filtered = [...allFiles];
             }
 
-            // sort
+            if (seq !== requestSeq) return;
+
+            // 排序只复制结果，不修改过滤缓存
+            const sorted = [...filtered];
             if (randomBrowse) {
                 const seed = get().randomSeed;
-                filtered.sort((a, b) => hashString(a.file.path + seed) - hashString(b.file.path + seed));
+                sorted.sort((a, b) => hashString(a.file.path + seed) - hashString(b.file.path + seed));
             } else {
-                filtered.sort((a, b) => {
+                sorted.sort((a, b) => {
                     switch (sortType) {
                         case 'created':
                             return b.file.stat.ctime - a.file.stat.ctime;
@@ -111,7 +155,7 @@ export const createDashboardLocalStore = (plugin: BanyanPlugin) => {
                 });
             }
 
-            set({ curSchemeFiles: filtered });
+            set({ curSchemeFiles: sorted, isSearching: false });
         },
 
         pinFile: (f: FileInfo, isPinned: boolean) => {

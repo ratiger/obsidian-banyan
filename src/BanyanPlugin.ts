@@ -9,6 +9,7 @@ import { TagFilter, isEmptyTagFilter } from './models/TagFilter';
 import { AnnouncementModal } from './components/AnnouncementModal';
 import { getWelcomeMarkdown, getChangelogMarkdown } from './utils/announcements';
 import { FileInfo } from './models/FileInfo';
+import { invalidateSearchCache, renameSearchCache } from './utils/searchCache';
 
 
 export default class BanyanPlugin extends Plugin {
@@ -26,24 +27,72 @@ export default class BanyanPlugin extends Plugin {
 
 		const { createFileWatcher } = await import('./utils/fileWatcher');
 		const watcher = createFileWatcher(this);
-		let requestDataTimer: any = null;
+		const pendingUpserts = new Map<string, { fileInfo: FileInfo; oldPath?: string }>();
+		const pendingRemoves = new Set<string>();
+		let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+		const flushFileChanges = () => {
+			flushTimer = null;
+			const state = useCombineStore.getState();
+			if (state.hasEditingFiles()) {
+				pendingUpserts.clear();
+				pendingRemoves.clear();
+				return;
+			}
+			const upserts = Array.from(pendingUpserts.values());
+			const removes = Array.from(pendingRemoves);
+			pendingUpserts.clear();
+			pendingRemoves.clear();
+			state.applyFileChanges({ upserts, removes });
+		};
+
+		const scheduleFlush = () => {
+			if (flushTimer) clearTimeout(flushTimer);
+			flushTimer = setTimeout(flushFileChanges, 100);
+		};
+
 		watcher.onChange(({ type, fileInfo, oldPath }) => {
 			const state = useCombineStore.getState();
 			if (type === 'delete') {
 				const path = 'path' in fileInfo ? (fileInfo as any).path : (fileInfo as any).file.path;
-				state.updateWhenDeleteFile(path);
-			} else if (type === 'rename') {
-				if (oldPath) {
-					const path = 'file' in fileInfo ? (fileInfo as FileInfo).file.path : (fileInfo as TFile).path;
-					state.updateWhenRenameFile(oldPath, path);
+				invalidateSearchCache(path);
+				const pending = pendingUpserts.get(path);
+				if (pending && pending.oldPath) {
+					pendingRemoves.add(pending.oldPath);
 				}
-			}
-
-			if (!state.hasEditingFiles()) {
-				if (requestDataTimer) clearTimeout(requestDataTimer);
-				requestDataTimer = setTimeout(() => {
-					state.requestGlobalData();
-				}, 100);
+				pendingUpserts.delete(path);
+				pendingRemoves.add(path);
+				state.updateWhenDeleteFile(path);
+				scheduleFlush();
+			} else if (type === 'rename') {
+				const path = 'file' in fileInfo ? (fileInfo as FileInfo).file.path : (fileInfo as TFile).path;
+				if (oldPath) {
+					renameSearchCache(oldPath, path);
+					state.updateWhenRenameFile(oldPath, path);
+					let resolvedOldPath = oldPath;
+					const prev = pendingUpserts.get(oldPath);
+					if (prev) {
+						resolvedOldPath = prev.oldPath ?? oldPath;
+						pendingUpserts.delete(oldPath);
+					}
+					pendingRemoves.delete(path);
+					if ('file' in fileInfo) {
+						const existing = pendingUpserts.get(path);
+						pendingUpserts.set(path, { fileInfo: fileInfo as FileInfo, oldPath: resolvedOldPath ?? existing?.oldPath });
+					}
+				} else if ('file' in fileInfo) {
+					pendingUpserts.set(path, { fileInfo: fileInfo as FileInfo });
+				}
+				scheduleFlush();
+			} else if ('file' in fileInfo) {
+				const path = (fileInfo as FileInfo).file.path;
+				if (type === 'modify' || type === 'meta-change') {
+					invalidateSearchCache(path);
+				}
+				pendingRemoves.delete(path);
+				const existing = pendingUpserts.get(path);
+				pendingUpserts.set(path, { fileInfo: fileInfo as FileInfo, oldPath: existing?.oldPath });
+				scheduleFlush();
 			}
 		});
 

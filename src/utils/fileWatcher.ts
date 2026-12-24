@@ -65,7 +65,13 @@ export class FileWatcher {
   }
 
   private handleRename(file: TFile, oldPath: string) {
-    if (!this || !this.plugin.fileUtils.isLegalMarkdownFile(file)) return;
+    if (!this) return;
+    if (!this.plugin.fileUtils.isLegalMarkdownFile(file)) {
+      if (this.plugin.fileUtils.isLegalFile({ path: oldPath } as TFile)) {
+        this.emit({ type: 'delete', fileInfo: { path: oldPath } as TFile });
+      }
+      return;
+    }
 
     // 触发全局重命名更新
     this.updateWhenRenameFile(oldPath, file.path);

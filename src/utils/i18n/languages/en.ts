@@ -242,6 +242,7 @@ export default {
 
     // 底部栏
     loading_text: "Loading...",
+    searching_text: "Searching...",
     reached_bottom: "You have reached the bottom.~",
 
     /* Announcement Modal */

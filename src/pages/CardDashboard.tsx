@@ -1,6 +1,6 @@
 import { ItemView, WorkspaceLeaf, Platform } from "obsidian";
 import BanyanPlugin from "src/main";
-import { StrictMode, useEffect, useState, useCallback, useMemo } from 'react';
+import { StrictMode, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Root, createRoot } from 'react-dom/client';
 import * as React from "react";
 import PreviewCardNote from "./cards/PreviewCardNote";
@@ -77,6 +77,7 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
   const requestData = useDashboardLocalStore((state) => state.requestData);
   const curSchemeFiles = useDashboardLocalStore((state) => state.curSchemeFiles);
   const curScheme = useDashboardLocalStore((state) => state.curScheme);
+  const isSearching = useDashboardLocalStore((state) => state.isSearching);
   const filterSchemes = useCombineStore((state) => state.filterSchemes);
   const viewSchemes = useCombineStore((state) => state.viewSchemes);
   const setCurScheme = useDashboardLocalStore((state) => state.setCurScheme);
@@ -121,11 +122,20 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
     }
   }, [queryKey, randomBrowse]);
 
+  const hasInitializedRef = useRef(false);
+  const prevCardsDirectoryRef = useRef(cardsDirectory);
+
   useEffect(() => {
     const requestFiles = async () => {
+      const wasEditing = useCombineStore.getState().hasEditingFiles();
       resetEditingFiles();
       setIsLoading(true);
-      await useCombineStore.getState().requestGlobalData();
+      const needGlobalRefresh = !hasInitializedRef.current || prevCardsDirectoryRef.current !== cardsDirectory || wasEditing;
+      if (needGlobalRefresh) {
+        hasInitializedRef.current = true;
+        prevCardsDirectoryRef.current = cardsDirectory;
+        await useCombineStore.getState().requestGlobalData();
+      }
       await requestData();
       setCurrentPage(1);
       setIsLoading(false);
@@ -165,20 +175,23 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
     modal.open();
   };
 
-  const cardNotes = useMemo(() => displayFiles.map((f, index) => {
-    const isLastCard = index === displayFiles.length - 1;
-    const isPinned = curScheme.pinned.includes(f.file.path);
-    return (
-      <div ref={isLastCard ? lastCardElementRef : null} key={f.file.path} className={`card-note ${colCount == 'small' ? 'small' : ''}`}>
-        {useMarkdownRender ? (
-          <RenderCardNote fileInfo={f} isPinned={isPinned} editable={!Platform.isMobile && useCardNote2} />
-        ) : (
-          <PreviewCardNote fileInfo={f} isPinned={isPinned} editable={!Platform.isMobile && useCardNote2} />
-        )}
-      </div>
-    );
-  }), [displayFiles, curScheme.pinned, lastCardElementRef, useCardNote2, useMarkdownRender, colCount]);
-  const isNotEmpty = displayFiles.length > 0;
+  const cardNotes = useMemo(() => {
+    if (isSearching) return null;
+    return displayFiles.map((f, index) => {
+      const isLastCard = index === displayFiles.length - 1;
+      const isPinned = curScheme.pinned.includes(f.file.path);
+      return (
+        <div ref={isLastCard ? lastCardElementRef : null} key={f.file.path} className={`card-note ${colCount == 'small' ? 'small' : ''}`}>
+          {useMarkdownRender ? (
+            <RenderCardNote fileInfo={f} isPinned={isPinned} editable={!Platform.isMobile && useCardNote2} />
+          ) : (
+            <PreviewCardNote fileInfo={f} isPinned={isPinned} editable={!Platform.isMobile && useCardNote2} />
+          )}
+        </div>
+      );
+    });
+  }, [displayFiles, curScheme.pinned, lastCardElementRef, useCardNote2, useMarkdownRender, colCount, isSearching]);
+  const isNotEmpty = !isSearching && displayFiles.length > 0;
 
   return (
     <div className="dashboard" ref={dashboardRef}>
@@ -198,7 +211,11 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
               <div className="refresh-btn" onClick={handleRefresh}>
                 <Icon name="refresh-ccw" />
               </div>
-              <span className="header-sub-loaded-notes">{i18n.t('loaded_notes', { count: `${displayFiles.length}`, total: `${curSchemeNotesLength}` })}</span>
+              <span className="header-sub-loaded-notes">
+                {isSearching
+                  ? i18n.t('searching_text')
+                  : i18n.t('loaded_notes', { count: `${displayFiles.length}`, total: `${curSchemeNotesLength}` })}
+              </span>
               {isNotEmpty && <SortFilesButton />}
             </div>
             <div className="header-sub-btn-section">
@@ -208,15 +225,18 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
           <ActiveFiltersView curScheme={curScheme} colCount={colCount == 'two' ? 2 : 1} />
         </div>
         <div className={`cards ${colCount}`}>
-          {isNotEmpty ? 
-            cardNotes :
+          {isSearching ? (
+            <div className="cards-searching">{i18n.t('searching_text')}</div>
+          ) : isNotEmpty ? (
+            cardNotes
+          ) : (
             <EmptyStateCard isSearch={curScheme.type == 'FilterScheme' && curScheme.id !== DefaultFilterSchemeID} />
-          }
+          )}
         </div>
         {/* Add loading and end-of-list indicators here */}
         <div className="cards-loading">
-          {isLoading && <div>{i18n.t('loading_text')}</div>}
-          {!isLoading && displayFiles.length >= curSchemeNotesLength && isNotEmpty && <div>{i18n.t('reached_bottom')}</div>}
+          {isLoading && !isSearching && <div>{i18n.t('loading_text')}</div>}
+          {!isLoading && !isSearching && displayFiles.length >= curSchemeNotesLength && isNotEmpty && <div>{i18n.t('reached_bottom')}</div>}
         </div>
       </div>
     </div>

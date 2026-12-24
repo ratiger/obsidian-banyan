@@ -54,6 +54,16 @@
   color: var(--text-muted);
 }
 
+.cards-searching {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
 /* 移动设备 */
 .is-mobile .workspace-leaf-content[data-type="dashboard-view"] .view-content { /* .is */
   padding-bottom: 0 !important;

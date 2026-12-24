@@ -1,6 +1,6 @@
 import { Icon } from "src/components/Icon";
 import { SearchView } from "./SearchView";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, KeyboardEvent } from "react";
 import { SearchFilterScheme } from "src/models/FilterScheme";
 import { Platform } from "obsidian";
 import { i18n } from "src/utils/i18n";
@@ -15,15 +15,19 @@ export const Searchbar = () => {
     const [tempFilterScheme, setTempFilterScheme] = useState(SearchFilterScheme);
     const [showFilterBox, setShowFilterBox] = useState(false);
     const searchBarRef = useRef<HTMLDivElement>(null);
+    const lastCurSchemeSigRef = useRef<string | null>(null);
 
     useEffect(() => {
         if (curScheme && curScheme.type === 'FilterScheme') {
-            setTempFilterScheme({
-                ...tempFilterScheme, // 保留表明它是「搜索」的相关属性值
+            const sig = `${curScheme.id}|${curScheme.keyword}|${JSON.stringify(curScheme.tagFilter)}|${JSON.stringify(curScheme.dateRange)}`;
+            if (lastCurSchemeSigRef.current === sig) return;
+            lastCurSchemeSigRef.current = sig;
+            setTempFilterScheme(prev => ({
+                ...prev, // 保留表明它是「搜索」的相关属性值
                 tagFilter: JSON.parse(JSON.stringify(curScheme.tagFilter)), // 深拷贝，避免引用同一个对象；
                 keyword: curScheme.keyword,
                 dateRange: JSON.parse(JSON.stringify(curScheme.dateRange)),
-            });
+            }));
         }
     }, [curScheme]);
 
@@ -83,6 +87,12 @@ export const Searchbar = () => {
         };
     }, [showFilterBox]);
 
+    const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            handleSearch();
+        }
+    };
+
     if (Platform.isMobile) {
         return (
             <div ref={searchBarRef} className="searchbar-mobile-container">
@@ -99,11 +109,7 @@ export const Searchbar = () => {
                                     const newKeyword = e.target.value;
                                     setTempFilterScheme(prev => ({ ...prev, keyword: newKeyword }));
                                 }}
-                                onKeyDown={e => {
-                                    if (e.key === 'Enter') {
-                                        handleSearch();
-                                    }
-                                }}
+                                onKeyDown={handleInputKeyDown}
                             />
                         </div>
                         <SearchView
@@ -133,11 +139,7 @@ export const Searchbar = () => {
                     const newKeyword = e.target.value;
                     setTempFilterScheme(prev => ({ ...prev, keyword: newKeyword }));
                 }}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                        handleSearch();
-                    }
-                }}
+                onKeyDown={handleInputKeyDown}
             />
             <div onClick={() => setShowFilterBox(v => !v)} className="searchbar-desktop-filter-button"><Icon name="sliders-horizontal" /></div>
             {showFilterBox && (

@@ -242,6 +242,7 @@ export default {
 
     // 底部栏
     loading_text: "加载中...",
+    searching_text: "搜索中...",
     reached_bottom: "你已经到底部了",
 
     /* Announcement Modal */
