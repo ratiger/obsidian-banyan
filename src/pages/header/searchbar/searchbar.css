@@ -21,6 +21,12 @@
     width: auto;
 }
 
+.search-view-date-container {
+    display: flex;
+    gap: 6px 0;
+    flex-wrap: wrap;
+}
+
 .search-view-date-container input[type="date"] {
     background-color: var(--background-modifier-hover);
     border: none;
