@@ -218,18 +218,6 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
           {isLoading && <div>{i18n.t('loading_text')}</div>}
           {!isLoading && displayFiles.length >= curSchemeNotesLength && isNotEmpty && <div>{i18n.t('reached_bottom')}</div>}
         </div>
-        {/* 手机端悬浮添加按钮 */}
-        {Platform.isMobile && (
-          <>
-            <button
-              className="fab-add-note clickable-icon"
-              onClick={() => plugin.fileUtils.addFile()}
-              title={i18n.t('create_note')}
-            >
-              <Icon name="plus" size="xl" color="var(--text-on-accent)" />
-            </button>
-          </>
-        )}
       </div>
     </div>
   );

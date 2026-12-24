@@ -1,5 +1,18 @@
 # 🚀 Banyan Changelog
 
+### 1.4.8
+
+#### Mobile: Adapted to Obsidian's New Navigation Bar Style
+
+The bottom navigation bar is now split into two sections: the left side defaults to only Manage tabs and Search, while the right side features a plus button for creating notes, bases, canvases.
+To align with this change, the Create note button in the bottom-right corner of the plugin's main panel has been removed.
+
+Previously, Open panel and Create note for Banyan were located in the Ribbon menu on the navigation bar. Since the Ribbon has been removed, it is recommended that you add these two commands under Settings → Interface → Navigation, so that their corresponding buttons appear in the navigation bar.
+
+If you need to create a note now, you can also:
+Use the Create note button in the sidebar.
+Pull down to open the command palette and select the corresponding command.
+
 ### 1.4.7
 
 Fixes

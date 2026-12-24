@@ -57,6 +57,7 @@ export default class BanyanPlugin extends Plugin {
 		this.addCommand({
 			id: 'add-card-note',
 			name: i18n.t('add_card_note'),
+			icon: 'lightbulb',
 			callback: async () => {
 				await this.fileUtils.addFile();
 			}
@@ -66,6 +67,7 @@ export default class BanyanPlugin extends Plugin {
 		this.addCommand({
 			id: 'open-dashboard',
 			name: i18n.t('open_dashboard'),
+			icon: 'trees',
 			callback: () => this.activateView(CARD_DASHBOARD_VIEW_TYPE),
 		});
 		this.addRibbonIcon('trees', i18n.t('open_dashboard'), () => {
@@ -182,6 +184,7 @@ export default class BanyanPlugin extends Plugin {
 			this.addCommand({
 				id: `open-random-note-${filter.id}`,
 				name: name,
+				icon: icon,
 				callback: () => {
 					this.fileUtils.openRandomFile(filter.tagFilter);
 				}
@@ -206,12 +209,12 @@ export default class BanyanPlugin extends Plugin {
 			this.appData.filterSchemes = [...this.appData.filterSchemes.map((scheme) => {
 				return { ...scheme, tagFilter: getNewFilterIfNeeded(scheme.tagFilter) };
 			})];
-		};
+		}
 		if (this.settings.settingsVersion < 3) {
 			this.appData.filterSchemes = [...this.appData.filterSchemes.map((scheme) => {
 				return scheme.parentId === undefined ? { ...scheme, parentId: null } : scheme;
 			})];
-		};
+		}
 		if (this.settings.settingsVersion < 4) {
 			// 为现有的随机回顾过滤器添加showInRibbon字段
 			this.appData.randomReviewFilters = [...this.appData.randomReviewFilters.map((filter) => {

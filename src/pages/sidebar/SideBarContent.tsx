@@ -35,11 +35,9 @@ export const SidebarContent = () => {
             <SidebarButton leftIconName="panel-bottom-open"
                 label={i18n.t('open_new_panel')}
                 onClick={() => plugin.openNewDashboard()} />
-            {!Platform.isMobile && (
-                <SidebarButton leftIconName="lightbulb"
-                    label={i18n.t('create_note')}
-                    onClick={async () => await plugin.fileUtils.addFile()} />
-            )}
+            <SidebarButton leftIconName="lightbulb"
+                label={i18n.t('create_note')}
+                onClick={async () => await plugin.fileUtils.addFile()} />            
             <RandomBrowseSwitch />
             <div className="sidebar-margin-top" />
             <div className="sidebar-section-container">

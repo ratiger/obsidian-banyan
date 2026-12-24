@@ -261,25 +261,6 @@
     margin-right: 12px;
 }
 
-/* 手机端悬浮添加按钮 */
-.fab-add-note {
-    position: absolute;
-    right: 6px; /* 主观设置 */
-    bottom: 106px; /* 主观设置 */
-    /* 底部tabbar高度 间距 按钮高度 */
-    z-index: 1001;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--interactive-accent);
-    color: var(--text-on-accent);
-    border: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-    font-size: 32px;
-    cursor: pointer;
-    transition: box-shadow 0.2s, background 0.2s;
-}
-
 /* 公告弹窗 */
 .announcement-modal {
     max-width: 500px;
