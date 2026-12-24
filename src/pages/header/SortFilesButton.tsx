@@ -6,36 +6,52 @@ import { Icon } from "src/components/Icon";
 
 export const SortFilesButton = () => {
     const sortType = useCombineStore((state) => state.appData.sortType) || 'created';
+    const randomBrowse = useCombineStore((state) => state.appData.randomBrowse);
     const updateSortType = useCombineStore((state) => state.updateSortType);
+    const updateRandomBrowse = useCombineStore((state) => state.updateRandomBrowse);
+
+    const selectSortType = (type: typeof sortType) => {
+        if (randomBrowse) {
+            updateRandomBrowse(false);
+        }
+        updateSortType(type);
+    };
 
     const handleSortMenu = (event: React.MouseEvent) => {
         const sortMenu = new Menu();
         sortMenu.addItem((item) => {
             item.setTitle(i18n.t('recently_created'));
-            item.setChecked(sortType === 'created');
+            item.setChecked(!randomBrowse && sortType === 'created');
             item.onClick(() => {
-                updateSortType('created');
+                selectSortType('created');
             });
         });
         sortMenu.addItem((item) => {
             item.setTitle(i18n.t('recently_updated'));
-            item.setChecked(sortType === 'modified');
+            item.setChecked(!randomBrowse && sortType === 'modified');
             item.onClick(() => {
-                updateSortType('modified');
+                selectSortType('modified');
             });
         });
         sortMenu.addItem((item) => {
             item.setTitle(i18n.t('earliest_created'));
-            item.setChecked(sortType === 'earliestCreated');
+            item.setChecked(!randomBrowse && sortType === 'earliestCreated');
             item.onClick(() => {
-                updateSortType('earliestCreated');
+                selectSortType('earliestCreated');
             });
         });
         sortMenu.addItem((item) => {
             item.setTitle(i18n.t('earliest_updated'));
-            item.setChecked(sortType === 'earliestModified');
+            item.setChecked(!randomBrowse && sortType === 'earliestModified');
             item.onClick(() => {
-                updateSortType('earliestModified');
+                selectSortType('earliestModified');
+            });
+        });
+        sortMenu.addItem((item) => {
+            item.setTitle(i18n.t('random_browse'));
+            item.setChecked(randomBrowse);
+            item.onClick(() => {
+                updateRandomBrowse(true);
             });
         });
         sortMenu.showAtMouseEvent(event.nativeEvent);
@@ -46,7 +62,7 @@ export const SortFilesButton = () => {
             className="clickable-icon sort-button"
             onClick={handleSortMenu}
         >
-            <Icon name="arrow-down-wide-narrow" />
+            <Icon name={randomBrowse ? 'shuffle' : 'arrow-down-wide-narrow'} />
         </button>
     );
 };

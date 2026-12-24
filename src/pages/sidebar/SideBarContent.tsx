@@ -5,10 +5,9 @@ import { RandomReviewInfo } from './randomReview/RandomReviewInfo';
 import { i18n } from 'src/utils/i18n';
 import { useCombineStore, useDashboardLocalStore } from 'src/store';
 import { SearchFilterScheme } from 'src/models/FilterScheme';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { SidebarButton } from './SidebarButton';
 import { SidebarSwitchButton } from './SidebarSwitchButton';
-import { Platform } from 'obsidian';
 import { Icon } from 'src/components/Icon';
 
 export const SidebarContent = () => {
@@ -87,16 +86,12 @@ const RandomBrowseSwitch = () => {
     const randomBrowse = useCombineStore((state) => state.appData.randomBrowse);
     const updateRandomBrowse = useCombineStore((state) => state.updateRandomBrowse);
 
-    const [isRandomBrowseOn, setIsRandomBrowseOn] = useState(randomBrowse);
-
     const handleRandomBrowseToggle = () => {
-        const newValue = !isRandomBrowseOn;
-        setIsRandomBrowseOn(newValue);
-        updateRandomBrowse(newValue);
+        updateRandomBrowse(!randomBrowse);
     }
     return <SidebarSwitchButton
         leftIconName='shuffle'
         label={i18n.t('random_browse')}
-        isOn={isRandomBrowseOn}
+        isOn={randomBrowse}
         onSwitch={handleRandomBrowseToggle} />;
 }

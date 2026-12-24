@@ -199,7 +199,7 @@ const CardDashboardInner = ({ plugin }: { plugin: BanyanPlugin }) => {
                 <Icon name="refresh-ccw" />
               </div>
               <span className="header-sub-loaded-notes">{i18n.t('loaded_notes', { count: `${displayFiles.length}`, total: `${curSchemeNotesLength}` })}</span>
-              {isNotEmpty && !randomBrowse && <SortFilesButton />}
+              {isNotEmpty && <SortFilesButton />}
             </div>
             <div className="header-sub-btn-section">
               {enableViewSchemes && curScheme.type != 'ViewScheme' && curScheme.id != DefaultFilterSchemeID && isNotEmpty && <button className="clickable-icon batch-add-button" onClick={handleBatchImportToView}>{i18n.t('batch_add_to_view')}</button>}
